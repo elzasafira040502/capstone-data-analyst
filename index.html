@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portfolio Performance & Competitive Strategy Dashboard</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- PapaParse CDN for CSV parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="style.css" />
+
+  <script>
+    // Tailwind config extension
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#eff6ff', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8' },
+            surface: '#f7f8fa'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-gray-100 text-gray-800 min-h-screen">
+
+  <!-- ===== HEADER ===== -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
+    <div class="max-w-screen-2xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold text-gray-900 leading-tight">Portfolio Performance & Competitive Strategy</h1>
+        <p class="text-xs text-gray-500">Global Superstore Analytics Dashboard</p>
+      </div>
+      <div id="lastUpdated" class="text-xs text-gray-400 hidden sm:block">Loading data…</div>
+    </div>
+  </header>
+
+  <!-- ===== FILTER BAR ===== -->
+  <div class="bg-white border-b border-gray-200 shadow-sm">
+    <div class="max-w-screen-2xl mx-auto px-4 py-3">
+      <div class="flex flex-wrap gap-3 items-end">
+        <div class="filter-group">
+          <label class="filter-label">Year</label>
+          <select id="filterYear" class="filter-select" onchange="applyFilters()">
+            <option value="all">All Years</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label">Quarter</label>
+          <select id="filterQuarter" class="filter-select" onchange="applyFilters()">
+            <option value="all">All Quarters</option>
+            <option value="1">Q1 (Jan–Mar)</option>
+            <option value="2">Q2 (Apr–Jun)</option>
+            <option value="3">Q3 (Jul–Sep)</option>
+            <option value="4">Q4 (Oct–Dec)</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label">Region</label>
+          <select id="filterRegion" class="filter-select" onchange="applyFilters()">
+            <option value="all">All Regions</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label">Category</label>
+          <select id="filterCategory" class="filter-select" onchange="applyFilters()">
+            <option value="all">All Categories</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label">Segment</label>
+          <select id="filterSegment" class="filter-select" onchange="applyFilters()">
+            <option value="all">All Segments</option>
+          </select>
+        </div>
+        <button onclick="resetFilters()" class="reset-btn">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== LOADING STATE ===== -->
+  <div id="loadingState" class="max-w-screen-2xl mx-auto px-4 py-20 text-center">
+    <div class="inline-block w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+    <p class="text-gray-500">Loading and processing CSV data…</p>
+  </div>
+
+  <!-- ===== MAIN DASHBOARD ===== -->
+  <main id="dashboard" class="max-w-screen-2xl mx-auto px-4 py-6 hidden">
+
+    <!-- Section: KPIs -->
+    <section class="mb-8">
+      <h2 class="section-title">Key Performance Indicators</h2>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div class="kpi-card">
+          <p class="kpi-label">Total Revenue</p>
+          <p class="kpi-value text-blue-600" id="kpiRevenue">—</p>
+          <p class="kpi-sub" id="kpiRevenueSub"></p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-label">Total Profit</p>
+          <p class="kpi-value text-emerald-600" id="kpiProfit">—</p>
+          <p class="kpi-sub" id="kpiProfitSub"></p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-label">Profit Margin</p>
+          <p class="kpi-value text-violet-600" id="kpiMargin">—</p>
+          <p class="kpi-sub">Avg. net margin</p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-label">Total Orders</p>
+          <p class="kpi-value text-amber-600" id="kpiOrders">—</p>
+          <p class="kpi-sub">Unique order IDs</p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-label">Qty Sold</p>
+          <p class="kpi-value text-cyan-600" id="kpiQty">—</p>
+          <p class="kpi-sub">Estimated units</p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-label">Avg Discount</p>
+          <p class="kpi-value text-rose-600" id="kpiDiscount">—</p>
+          <p class="kpi-sub">Category-based est.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section: Portfolio Analysis -->
+    <section class="mb-8">
+      <h2 class="section-title">Internal Portfolio Analysis</h2>
+
+      <!-- Row 1: Trend + Region -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="chart-card">
+          <h3 class="chart-title">Sales & Profit Trend (Monthly)</h3>
+          <div class="chart-container"><canvas id="trendChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">Revenue by Region</h3>
+          <div class="chart-container"><canvas id="regionChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Row 2: Category + Segment -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="chart-card">
+          <h3 class="chart-title">Revenue by Product Category</h3>
+          <div class="chart-container"><canvas id="categoryChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">Sales by Customer Segment</h3>
+          <div class="chart-container-sm"><canvas id="segmentChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Row 3: Profit Margin by Category + Top 10 Products -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="chart-card">
+          <h3 class="chart-title">Profit Margin by Category & Region</h3>
+          <div class="chart-container"><canvas id="marginHeatChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">Top 10 Products by Sales</h3>
+          <div class="chart-container"><canvas id="topProductsChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Row 4: BCG Matrix + Discount vs Sales -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="chart-card">
+          <h3 class="chart-title">BCG Matrix — Sales Growth vs Market Share</h3>
+          <p class="text-xs text-gray-400 mb-2">Bubble size = Total Sales | Stars ★ Cash Cows 🐄 Question Marks ? Dogs 🐕</p>
+          <div class="chart-container"><canvas id="bcgChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">Discount vs Sales (Sub-Category)</h3>
+          <div class="chart-container"><canvas id="discountChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section: Competitive Benchmarking -->
+    <section class="mb-8">
+      <h2 class="section-title">Competitive Benchmarking (S&P 500)</h2>
+      <p class="text-xs text-gray-500 mb-4">
+        Competitors sourced from S&P 500 — Consumer Discretionary & Consumer Staples sectors.
+        Internal profit margin estimated via category-weighted model. P/E Ratio used as valuation proxy.
+      </p>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="chart-card">
+          <h3 class="chart-title">Profit Margin Comparison vs Competitors</h3>
+          <div class="chart-container"><canvas id="marginCompChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">P/E Ratio Benchmarking (Industry Proxy)</h3>
+          <div class="chart-container"><canvas id="peChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="chart-card">
+          <h3 class="chart-title">Revenue Growth Trend vs Industry Average</h3>
+          <div class="chart-container"><canvas id="growthChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">Competitor Radar — Multi-Metric Comparison</h3>
+          <div class="chart-container-sm"><canvas id="radarChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Market Cap Table -->
+      <div class="chart-card">
+        <h3 class="chart-title">S&P 500 Competitor Overview (Consumer Sectors)</h3>
+        <div class="overflow-x-auto">
+          <table class="competitor-table" id="competitorTable">
+            <thead>
+              <tr>
+                <th>Symbol</th><th>Company</th><th>Sector</th><th>Price ($)</th>
+                <th>Market Cap ($B)</th><th>P/E Ratio</th><th>Industry</th>
+              </tr>
+            </thead>
+            <tbody id="competitorTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section: Strategic Insights -->
+    <section class="mb-8">
+      <h2 class="section-title">Strategic Recommendations</h2>
+      <div id="insightsPanel" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-gray-200 bg-white mt-8 py-4 text-center text-xs text-gray-400">
+    Made with IBM Bob
+  </footer>
+
+  <!-- Main Script -->
+  <script src="script.js"></script>
+</body>
+</html>
